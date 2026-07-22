@@ -1,5 +1,5 @@
 import type { MessageAttachment } from '@/types';
-import { fileToBase64 } from '@/utils';
+import { fileToBase64 } from '@/utils/file';
 
 const TEXT_ATTACHMENT_EXTENSIONS =
   /\.(js|ts|tsx|py|c|cpp|rs|md|csv|json|html|css|go|java|rb|php)$/i;
@@ -41,6 +41,9 @@ export const createAttachmentFromFile = async (file: File): Promise<MessageAttac
     url: hasObjectUrl ? URL.createObjectURL(file) : undefined,
   };
 };
+
+export const getAttachmentSource = (attachment: MessageAttachment) =>
+  attachment.url || `data:${attachment.mimeType};base64,${attachment.data}`;
 
 export const revokeAttachmentUrls = (items: MessageAttachment[]) => {
   items.forEach((attachment) => {

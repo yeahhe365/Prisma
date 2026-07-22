@@ -7,15 +7,19 @@ const REPO_URL = 'https://github.com/yeahhe365/Prisma';
 const RELEASES_URL = `${REPO_URL}/releases`;
 const STARGAZERS_URL = `${REPO_URL}/stargazers`;
 
-const compareVersions = (v1: string, v2: string) => {
-  const parts1 = v1.replace(/^v/, '').split('.').map(Number);
-  const parts2 = v2.replace(/^v/, '').split('.').map(Number);
+const compareVersions = (leftVersion: string, rightVersion: string) => {
+  const leftParts = leftVersion.replace(/^v/, '').split('.').map(Number);
+  const rightParts = rightVersion.replace(/^v/, '').split('.').map(Number);
 
-  for (let i = 0; i < Math.max(parts1.length, parts2.length); i += 1) {
-    const p1 = parts1[i] || 0;
-    const p2 = parts2[i] || 0;
-    if (p1 > p2) return 1;
-    if (p1 < p2) return -1;
+  for (
+    let partIndex = 0;
+    partIndex < Math.max(leftParts.length, rightParts.length);
+    partIndex += 1
+  ) {
+    const leftPart = leftParts[partIndex] || 0;
+    const rightPart = rightParts[partIndex] || 0;
+    if (leftPart > rightPart) return 1;
+    if (leftPart < rightPart) return -1;
   }
 
   return 0;
@@ -70,9 +74,9 @@ const GithubSection = ({ isOpen }: { isOpen: boolean }) => {
           setLatestVersion(null);
           setHasReleaseData(false);
         }
-      } catch (err) {
+      } catch (error) {
         if (!isCancelled) {
-          console.error('Error fetching about info:', err);
+          console.error('Error fetching about info:', error);
           setStars(null);
           setLatestVersion(null);
           setHasReleaseData(false);

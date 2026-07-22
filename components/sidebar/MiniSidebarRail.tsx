@@ -6,8 +6,8 @@ import {
   SIDEBAR_ICON_BUTTON_CLASS,
   SIDEBAR_RAIL_ICON_GAP_CLASS,
   SIDEBAR_RAIL_MIN_WIDTH_CLASS,
-  type RecentChatsOpenMode,
 } from '@/components/sidebar/sidebarConstants';
+import type { RecentChatsOpenMode } from '@/components/sidebar/sidebarTypes';
 
 type MiniSidebarRailProps = {
   clearRecentChatsCloseTimer: () => void;

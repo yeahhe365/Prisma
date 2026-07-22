@@ -1,4 +1,3 @@
-import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { ThinkingLevel } from '@/types';
 
@@ -6,7 +5,7 @@ interface LevelSelectProps {
   label: string;
   value: ThinkingLevel;
   validLevels: ThinkingLevel[];
-  onChange: (v: ThinkingLevel) => void;
+  onChange: (level: ThinkingLevel) => void;
   desc: string;
 }
 
@@ -21,12 +20,12 @@ const LevelSelect = ({ label, value, validLevels, onChange, desc }: LevelSelectP
     <div className="relative w-[min(280px,45%)] shrink-0 max-sm:w-full">
       <select
         value={value}
-        onChange={(e) => onChange(e.target.value as ThinkingLevel)}
+        onChange={(event) => onChange(event.target.value as ThinkingLevel)}
         className="block min-h-11 w-full cursor-pointer appearance-none rounded-lg border border-[var(--theme-border-secondary)] bg-[var(--theme-bg-input)] p-2.5 text-sm uppercase tracking-wider text-[var(--theme-text-primary)] outline-none transition-colors hover:border-[var(--theme-border-focus)] focus:border-[var(--theme-border-focus)] focus:ring-2 focus:ring-[var(--theme-border-focus)]/20"
       >
-        {validLevels.map((l) => (
-          <option key={l} value={l}>
-            {l.charAt(0).toUpperCase() + l.slice(1)}
+        {validLevels.map((level) => (
+          <option key={level} value={level}>
+            {level.charAt(0).toUpperCase() + level.slice(1)}
           </option>
         ))}
       </select>

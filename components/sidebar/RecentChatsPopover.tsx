@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import type { CSSProperties, RefObject } from 'react';
 import type { ChatSession } from '@/types';
-import type { RecentChatsOpenMode } from '@/components/sidebar/sidebarConstants';
+import type { RecentChatsOpenMode } from '@/components/sidebar/sidebarTypes';
 
 type RecentChatsPopoverProps = {
   clearRecentChatsCloseTimer: () => void;

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cleanJsonString, fileToBase64 } from '@/utils';
+import { fileToBase64 } from '@/utils/file';
+import { cleanJsonString } from '@/utils/json';
 
 describe('cleanJsonString', () => {
   beforeEach(() => {

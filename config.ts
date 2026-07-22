@@ -48,6 +48,15 @@ const MIGRATION_PRESET_MODEL_LABELS: Record<string, string> = {
   'gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite',
 };
 
+const OPENAI_REASONING_MODEL_PATTERN = /^(?:o[134](?:-|$)|gpt-5(?:[.-]|$))/;
+
+const normalizeModelId = (model: ModelOption): string => model.toLowerCase();
+
+const isGeminiProModel = (model: ModelOption): boolean => {
+  const normalizedModel = normalizeModelId(model);
+  return normalizedModel.includes('gemini') && normalizedModel.includes('pro');
+};
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 };
@@ -78,13 +87,13 @@ export const normalizeConfig = (rawConfig: unknown): AppConfig => {
   if (!isPlainObject(rawConfig)) return DEFAULT_CONFIG;
 
   const {
-    customModels: _storedCustomModels,
+    customModels: storedCustomModels,
     presetOverrides: storedPresetOverrides,
     ...rawConfigValues
   } = rawConfig;
   const removedLegacyModelNames = new Set<string>();
-  const customModels: CustomModel[] = Array.isArray(_storedCustomModels)
-    ? _storedCustomModels.filter(isStoredCustomModel).filter((model) => {
+  const customModels: CustomModel[] = Array.isArray(storedCustomModels)
+    ? storedCustomModels.filter(isStoredCustomModel).filter((model) => {
         const shouldRemove = isRemovedBundledCustomModel(model);
         if (shouldRemove) removedLegacyModelNames.add(model.name);
         return !shouldRemove;
@@ -122,14 +131,17 @@ export const normalizeConfig = (rawConfig: unknown): AppConfig => {
 };
 
 export const getValidThinkingLevels = (model: ModelOption): ThinkingLevel[] => {
-  const normalizedModel = model.toLowerCase();
-  if (normalizedModel.includes('gemini') && normalizedModel.includes('pro')) {
+  if (isGeminiProModel(model)) {
     return ['low', 'medium', 'high'];
   }
-  if (/^o[134]-/.test(normalizedModel)) {
+  if (supportsOpenAIReasoningEffort(model)) {
     return ['low', 'medium', 'high'];
   }
   return ['minimal', 'low', 'medium', 'high'];
+};
+
+export const supportsOpenAIReasoningEffort = (model: ModelOption): boolean => {
+  return OPENAI_REASONING_MODEL_PATTERN.test(model.trim().toLowerCase());
 };
 
 /**
@@ -183,9 +195,6 @@ export const setModelPreference = (
  * For OpenAI-compatible models, see getReasoningEffort() instead.
  */
 export const getThinkingBudget = (level: ThinkingLevel, model: ModelOption): number => {
-  const normalizedModel = model.toLowerCase();
-  const isGeminiPro = normalizedModel.includes('gemini') && normalizedModel.includes('pro');
-
   switch (level) {
     case 'minimal':
       return 0;
@@ -194,7 +203,7 @@ export const getThinkingBudget = (level: ThinkingLevel, model: ModelOption): num
     case 'medium':
       return 8192;
     case 'high':
-      if (isGeminiPro) return 32768;
+      if (isGeminiProModel(model)) return 32768;
       return 16384;
     default:
       return 0;
@@ -203,7 +212,7 @@ export const getThinkingBudget = (level: ThinkingLevel, model: ModelOption): num
 
 /**
  * Map thinking level to OpenAI reasoning_effort parameter.
- * Supported by: o1/o3/o4-mini series.
+ * Supported by OpenAI GPT-5 and o-series models.
  * Other OpenAI-compatible models (GLM, DeepSeek) handle thinking server-side
  * and don't support this parameter — they return reasoning_content passively.
  */
@@ -223,7 +232,7 @@ export const getReasoningEffort = (level: ThinkingLevel): string | undefined => 
 };
 
 export const getProvider = (model: ModelOption): ApiProvider => {
-  return model.toLowerCase().includes('gemini') ? 'google' : 'openai';
+  return normalizeModelId(model).includes('gemini') ? 'google' : 'openai';
 };
 
 export const getAllModels = (config: AppConfig): ModelCatalogItem[] => {
@@ -241,7 +250,10 @@ export const getInitialSelectedModel = (
   cachedModel: string | null,
   config: AppConfig = DEFAULT_CONFIG,
 ): ModelOption | null => {
-  const model = cachedModel;
-  if (model && getAllModels(config).some((item) => item.value === model)) return model;
-  return getAllModels(config)[0]?.value ?? DEFAULT_MODEL;
+  const availableModels = getAllModels(config);
+  if (cachedModel && availableModels.some((item) => item.value === cachedModel)) {
+    return cachedModel;
+  }
+
+  return availableModels[0]?.value ?? DEFAULT_MODEL;
 };

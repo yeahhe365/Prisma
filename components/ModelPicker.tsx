@@ -1,7 +1,8 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { ApiProvider, ModelCatalogItem, ModelOption } from '@/types';
 import { getModelIcon } from '@/components/ModelIcon';
+import { useDismissableLayer } from '@/hooks/useDismissableLayer';
 
 type ModelPickerEntry = ModelCatalogItem & {
   id: ModelOption;
@@ -60,32 +61,6 @@ const buildSections = (entries: ModelPickerEntry[]): ModelPickerSection[] =>
 const getOptionId = (id: ModelOption) =>
   `model-picker-option-${String(id).replace(/[^a-zA-Z0-9_-]+/g, '-')}`;
 
-const useClickOutside = (
-  ref: React.RefObject<HTMLElement | null>,
-  isEnabled: boolean,
-  onClickOutside: () => void,
-) => {
-  useEffect(() => {
-    if (!isEnabled) return;
-
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      const target = event.target;
-
-      if (target instanceof Node && ref.current && !ref.current.contains(target)) {
-        onClickOutside();
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
-    };
-  }, [isEnabled, onClickOutside, ref]);
-};
-
 const ModelPicker = ({
   models,
   selectedId,
@@ -109,9 +84,9 @@ const ModelPicker = ({
   const getInitialActiveIndex = () =>
     selectedIndex >= 0 ? selectedIndex : visibleEntries.length > 0 ? 0 : -1;
 
-  const setOpenState = (nextIsOpen: boolean) => {
-    isOpenRef.current = nextIsOpen;
-    setIsOpen(nextIsOpen);
+  const commitOpenState = (shouldOpen: boolean) => {
+    isOpenRef.current = shouldOpen;
+    setIsOpen(shouldOpen);
   };
 
   const setActiveEntryIndex = (nextIndex: number) => {
@@ -119,15 +94,15 @@ const ModelPicker = ({
     setActiveIndex(nextIndex);
   };
 
-  const setPickerOpen = (nextIsOpen: boolean) => {
-    if (nextIsOpen) {
+  const setPickerOpen = (shouldOpen: boolean) => {
+    if (shouldOpen) {
       setActiveEntryIndex(getInitialActiveIndex());
     }
 
-    setOpenState(nextIsOpen);
+    commitOpenState(shouldOpen);
   };
 
-  useClickOutside(containerRef, isOpen, () => setPickerOpen(false));
+  useDismissableLayer(containerRef, isOpen, () => setPickerOpen(false));
 
   const activeEntry = activeIndex >= 0 ? visibleEntries[activeIndex] : undefined;
   const activeDescendantId = activeEntry ? getOptionId(activeEntry.id) : undefined;
@@ -137,7 +112,7 @@ const ModelPicker = ({
     setPickerOpen(false);
   };
 
-  const moveActiveEntry = (directionStep: 1 | -1) => {
+  const moveActiveEntry = (direction: 1 | -1) => {
     if (visibleEntries.length === 0) {
       setActiveEntryIndex(-1);
       return;
@@ -145,8 +120,7 @@ const ModelPicker = ({
 
     const currentIndex =
       activeIndexRef.current >= 0 ? activeIndexRef.current : getInitialActiveIndex();
-    const nextIndex =
-      (currentIndex + directionStep + visibleEntries.length) % visibleEntries.length;
+    const nextIndex = (currentIndex + direction + visibleEntries.length) % visibleEntries.length;
     setActiveEntryIndex(nextIndex);
   };
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { AppConfig, ModelOption, ThinkingLevel } from '@/types';
 import { getValidThinkingLevels, getAllModels } from '@/config';
@@ -22,9 +21,8 @@ const ThinkingSection = ({
   onSetThinkingLevel,
   onSetRecursiveLoop,
 }: ThinkingSectionProps) => {
-  // Find display name for the current model
   const allModels = getAllModels(globalConfig);
-  const modelInfo = model ? allModels.find((m) => m.value === model) : undefined;
+  const modelInfo = model ? allModels.find((modelItem) => modelItem.value === model) : undefined;
   const modelLabel = modelInfo?.label || model || '未选择模型';
   const validLevels: ThinkingLevel[] = model
     ? getValidThinkingLevels(model)
@@ -75,7 +73,7 @@ const ThinkingSection = ({
           <input
             type="checkbox"
             checked={config.enableRecursiveLoop ?? false}
-            onChange={(e) => onSetRecursiveLoop(e.target.checked)}
+            onChange={(event) => onSetRecursiveLoop(event.target.checked)}
             className="sr-only peer"
           />
           <div className="peer h-5 w-9 rounded-full bg-[var(--theme-border-secondary)] after:absolute after:start-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:border after:border-[var(--theme-border-secondary)] after:bg-[var(--theme-bg-input)] after:transition-all after:content-[''] peer-checked:bg-[var(--theme-bg-accent)] peer-checked:after:translate-x-full peer-checked:after:border-[var(--theme-bg-input)] peer-focus:outline-none"></div>
@@ -87,7 +85,7 @@ const ThinkingSection = ({
           label="管理者：规划策略"
           value={config.planningLevel}
           validLevels={validLevels}
-          onChange={(v) => onSetThinkingLevel('planningLevel', v)}
+          onChange={(level) => onSetThinkingLevel('planningLevel', level)}
           desc="控制初始查询分析和专家委派的深度。"
         />
 
@@ -95,7 +93,7 @@ const ThinkingSection = ({
           label="专家：执行深度"
           value={config.expertLevel}
           validLevels={validLevels}
-          onChange={(v) => onSetThinkingLevel('expertLevel', v)}
+          onChange={(level) => onSetThinkingLevel('expertLevel', level)}
           desc="决定每个专家角色对其特定任务的思考深度。"
         />
 
@@ -103,7 +101,7 @@ const ThinkingSection = ({
           label="管理者：最终综合"
           value={config.synthesisLevel}
           validLevels={validLevels}
-          onChange={(v) => onSetThinkingLevel('synthesisLevel', v)}
+          onChange={(level) => onSetThinkingLevel('synthesisLevel', level)}
           desc="控制将结果汇总为最终答案的推理力度。"
         />
       </div>

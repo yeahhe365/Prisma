@@ -38,10 +38,14 @@ export const useDeepThinkState = () => {
   }, []);
 
   const updateExpertAt = useCallback(
-    (index: number, update: Partial<ExpertResult> | ((prev: ExpertResult) => ExpertResult)) => {
-      const current = expertsDataRef.current[index];
-      const next = typeof update === 'function' ? update(current) : { ...current, ...update };
-      expertsDataRef.current[index] = next;
+    (
+      index: number,
+      update: Partial<ExpertResult> | ((currentExpert: ExpertResult) => ExpertResult),
+    ) => {
+      const currentExpert = expertsDataRef.current[index];
+      const nextExpert =
+        typeof update === 'function' ? update(currentExpert) : { ...currentExpert, ...update };
+      expertsDataRef.current[index] = nextExpert;
       setExperts([...expertsDataRef.current]);
     },
     [],

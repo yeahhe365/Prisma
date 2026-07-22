@@ -179,6 +179,76 @@ describe('useDeepThink', () => {
     expect(result.current.processEndTime).toBe(1000);
   });
 
+  it('passes each phase its own thinking level', async () => {
+    managerMocks.executeManagerAnalysis.mockResolvedValue(
+      makeAnalysis([
+        {
+          role: 'Researcher',
+          description: 'Researches',
+          temperature: 0.2,
+          prompt: 'research',
+        },
+      ]),
+    );
+    managerMocks.executeManagerReview.mockResolvedValueOnce({
+      satisfied: true,
+      critique: 'complete',
+    } satisfies ReviewResult);
+
+    const { result } = renderHook(() => useDeepThink());
+
+    await act(async () => {
+      await result.current.runDynamicDeepThink('current prompt', baseHistory, 'gpt-5', {
+        ...baseConfig,
+        planningLevel: 'low',
+        expertLevel: 'medium',
+        synthesisLevel: 'high',
+        enableRecursiveLoop: true,
+      });
+    });
+
+    expect(managerMocks.executeManagerAnalysis).toHaveBeenCalledWith(
+      aiClient,
+      'gpt-5',
+      'current prompt',
+      expect.any(String),
+      [],
+      100,
+      'low',
+    );
+    expect(managerMocks.executeManagerReview).toHaveBeenCalledWith(
+      aiClient,
+      'gpt-5',
+      'current prompt',
+      expect.any(Array),
+      100,
+      'low',
+    );
+    expect(streamMocks.streamExpertResponse).toHaveBeenCalledWith(
+      aiClient,
+      'gpt-5',
+      expect.any(Object),
+      expect.any(String),
+      [],
+      100,
+      'medium',
+      expect.any(AbortSignal),
+      expect.any(Function),
+    );
+    expect(streamMocks.streamSynthesisResponse).toHaveBeenCalledWith(
+      aiClient,
+      'gpt-5',
+      'current prompt',
+      expect.any(String),
+      expect.any(Array),
+      [],
+      100,
+      'high',
+      expect.any(AbortSignal),
+      expect.any(Function),
+    );
+  });
+
   it('runs a review round and appends refined experts when recursive loop is enabled', async () => {
     managerMocks.executeManagerAnalysis.mockResolvedValue(
       makeAnalysis([

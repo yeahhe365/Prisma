@@ -8,6 +8,8 @@ import { useChatSessions } from '@/hooks/useChatSessions';
 import { useChatMessageActions } from '@/hooks/useChatMessageActions';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useStoredConfig } from '@/hooks/useStoredConfig';
+import { exportSessionAsJson } from '@/services/sessionExport';
+import { isCompactViewport, isWideViewport } from '@/utils/viewport';
 
 const getInitialSidebarOpen = () => {
   const storedValue = localStorage.getItem(STORAGE_KEYS.SIDEBAR_OPEN);
@@ -15,7 +17,7 @@ const getInitialSidebarOpen = () => {
   if (storedValue === 'true') return true;
   if (storedValue === 'false') return false;
 
-  return window.innerWidth >= 1024;
+  return isWideViewport();
 };
 
 export const useAppLogic = () => {
@@ -84,7 +86,7 @@ export const useAppLogic = () => {
 
   useEffect(() => {
     const cachedSessionId = cachedSessionIdRef.current;
-    if (cachedSessionId && sessions.some((s) => s.id === cachedSessionId)) {
+    if (cachedSessionId && sessions.some((session) => session.id === cachedSessionId)) {
       setCurrentSessionId(cachedSessionId);
       cachedSessionIdRef.current = null;
     }
@@ -124,9 +126,9 @@ export const useAppLogic = () => {
       messagesRef.current = nextMessages;
       setMessages(nextMessages);
 
-      const sid = currentSessionIdRef.current;
-      if (sid) {
-        updateSessionMessages(sid, nextMessages);
+      const activeSessionId = currentSessionIdRef.current;
+      if (activeSessionId) {
+        updateSessionMessages(activeSessionId, nextMessages);
       }
     },
     [currentSessionIdRef, messagesRef, updateSessionMessages],
@@ -153,15 +155,15 @@ export const useAppLogic = () => {
     const newMessages = [...messagesRef.current, finalizedMessage];
     setMessages(newMessages);
 
-    const sid = currentSessionIdRef.current;
-    if (sid) {
-      updateSessionMessages(sid, newMessages);
+    const activeSessionId = currentSessionIdRef.current;
+    if (activeSessionId) {
+      updateSessionMessages(activeSessionId, newMessages);
     } else if (selectedModelRef.current) {
       createSession(newMessages, selectedModelRef.current);
     }
 
     resetDeepThink();
-    setFocusTrigger((prev) => prev + 1);
+    setFocusTrigger((currentTrigger) => currentTrigger + 1);
   }, [
     appState,
     createSession,
@@ -182,7 +184,9 @@ export const useAppLogic = () => {
   const handleSetThinkingLevel = useCallback(
     (key: 'planningLevel' | 'expertLevel' | 'synthesisLevel', value: ThinkingLevel) => {
       if (!selectedModel) return;
-      setConfig((prev) => setModelPreference(prev, selectedModel, { [key]: value }));
+      setConfig((currentConfig) =>
+        setModelPreference(currentConfig, selectedModel, { [key]: value }),
+      );
     },
     [selectedModel, setConfig],
   );
@@ -191,7 +195,9 @@ export const useAppLogic = () => {
   const handleSetRecursiveLoop = useCallback(
     (value: boolean) => {
       if (!selectedModel) return;
-      setConfig((prev) => setModelPreference(prev, selectedModel, { enableRecursiveLoop: value }));
+      setConfig((currentConfig) =>
+        setModelPreference(currentConfig, selectedModel, { enableRecursiveLoop: value }),
+      );
     },
     [selectedModel, setConfig],
   );
@@ -214,7 +220,7 @@ export const useAppLogic = () => {
 
       if (unsupportedOpenAIAttachments.length > 0) {
         const attachmentNames = unsupportedOpenAIAttachments
-          .map((att) => att.name || att.type)
+          .map((attachment) => attachment.name || attachment.type)
           .join('、');
         setInputError(`当前模型仅支持图片和文本/代码附件，无法发送：${attachmentNames}`);
         return false;
@@ -285,8 +291,8 @@ export const useAppLogic = () => {
     resetDeepThink();
     cachedSessionIdRef.current = null;
     localStorage.removeItem(STORAGE_KEYS.SESSION_ID);
-    setFocusTrigger((prev) => prev + 1);
-    if (window.innerWidth < 1024) setIsSidebarOpen(false);
+    setFocusTrigger((currentTrigger) => currentTrigger + 1);
+    if (isCompactViewport()) setIsSidebarOpen(false);
   }, [stopDeepThink, setCurrentSessionId, resetDeepThink]);
 
   const handleSelectSession = useCallback(
@@ -295,15 +301,15 @@ export const useAppLogic = () => {
       resetDeepThink();
       setCurrentSessionId(id);
       setInputError(null);
-      setFocusTrigger((prev) => prev + 1);
-      if (window.innerWidth < 1024) setIsSidebarOpen(false);
+      setFocusTrigger((currentTrigger) => currentTrigger + 1);
+      if (isCompactViewport()) setIsSidebarOpen(false);
     },
     [stopDeepThink, resetDeepThink, setCurrentSessionId],
   );
 
   const handleDeleteSession = useCallback(
-    (id: string, e: MouseEvent) => {
-      e.stopPropagation();
+    (id: string, event: MouseEvent) => {
+      event.stopPropagation();
       deleteSession(id);
       if (currentSessionId === id) {
         handleNewChat();
@@ -317,23 +323,7 @@ export const useAppLogic = () => {
       const session = getSession(id);
       if (!session) return;
 
-      const fileNameBase = session.title.trim() || 'prisma-chat';
-      const safeFileName = fileNameBase
-        .replace(/[\\/:*?"<>|]+/g, '-')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 80);
-      const blob = new Blob([JSON.stringify(session, null, 2)], {
-        type: 'application/json;charset=utf-8',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${safeFileName || 'prisma-chat'}.json`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      exportSessionAsJson(session);
     },
     [getSession],
   );

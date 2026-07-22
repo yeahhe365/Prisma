@@ -8,6 +8,8 @@ const DB_VERSION = 2;
 const STORE_NAME = 'sessions';
 const GROUPS_STORE_NAME = 'groups';
 const MAX_SESSIONS = 50;
+const MIGRATION_KEY = 'prisma-sessions-migrated';
+const LEGACY_SESSION_STORAGE_KEYS = [DB_NAME, 'deepthink-sessions'];
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -124,7 +126,9 @@ export async function autoCleanup(): Promise<void> {
   if (sessions.length <= MAX_SESSIONS) return;
 
   // Sort by createdAt ascending, delete oldest
-  const sorted = sessions.sort((a, b) => a.createdAt - b.createdAt);
+  const sorted = sessions.sort(
+    (firstSession, secondSession) => firstSession.createdAt - secondSession.createdAt,
+  );
   const toDelete = sorted.slice(0, sorted.length - MAX_SESSIONS);
 
   for (const session of toDelete) {
@@ -136,11 +140,11 @@ export async function autoCleanup(): Promise<void> {
  * Migrate sessions from localStorage to IndexedDB (one-time).
  */
 export async function migrateFromLocalStorage(): Promise<void> {
-  const MIGRATION_KEY = 'prisma-sessions-migrated';
   if (localStorage.getItem(MIGRATION_KEY)) return;
 
-  const legacyData =
-    localStorage.getItem('prisma-sessions') || localStorage.getItem('deepthink-sessions');
+  const legacyData = LEGACY_SESSION_STORAGE_KEYS.map((key) => localStorage.getItem(key)).find(
+    Boolean,
+  );
   if (!legacyData) {
     localStorage.setItem(MIGRATION_KEY, 'true');
     return;
@@ -153,10 +157,9 @@ export async function migrateFromLocalStorage(): Promise<void> {
         await putSession(session);
       }
     }
-    localStorage.removeItem('prisma-sessions');
-    localStorage.removeItem('deepthink-sessions');
-  } catch (e) {
-    console.warn('[Storage] Migration failed:', e);
+    LEGACY_SESSION_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+  } catch (error) {
+    console.warn('[Storage] Migration failed:', error);
   }
 
   localStorage.setItem(MIGRATION_KEY, 'true');

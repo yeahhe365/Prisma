@@ -30,7 +30,7 @@ export default defineConfig({
       include: [
         'api.ts',
         'config.ts',
-        'utils.ts',
+        'utils/**/*.ts',
         'services/storage.ts',
         'services/attachments.ts',
         'services/utils/retry.ts',

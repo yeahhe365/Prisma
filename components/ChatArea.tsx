@@ -1,4 +1,3 @@
-import React from 'react';
 import type { ChatMessage, AppState, AnalysisResult, ExpertResult } from '@/types';
 import ChatMessageView from '@/components/ChatMessage';
 import { Code, BookOpen, Lightbulb, BarChart3 } from 'lucide-react';
@@ -74,28 +73,35 @@ const ChatArea = ({
           </div>
           <div className="pointer-events-none absolute bottom-[7.25rem] left-0 right-0 z-10 flex justify-center px-2 sm:px-3">
             <div className="pointer-events-auto flex w-full max-w-[40.32rem] gap-2 overflow-x-auto px-1 pb-1 no-scrollbar fade-mask-x">
-              {SUGGESTIONS.map((s, i) => (
-                <button
-                  key={i}
-                  onClick={() => onSuggestionClick?.(s.text)}
-                  className={`flex h-9 shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-sm shadow-sm transition-colors hover:border-[var(--theme-border-focus)] hover:bg-[var(--theme-bg-tertiary)] active:bg-[var(--theme-bg-tertiary)] ${s.color}`}
-                >
-                  <s.icon size={16} className="shrink-0 text-[var(--theme-text-tertiary)]" />
-                  <span className="whitespace-nowrap font-medium text-[var(--theme-text-primary)]">
-                    {s.text}
-                  </span>
-                </button>
-              ))}
+              {SUGGESTIONS.map((suggestion, index) => {
+                const SuggestionIcon = suggestion.icon;
+
+                return (
+                  <button
+                    key={index}
+                    onClick={() => onSuggestionClick?.(suggestion.text)}
+                    className={`flex h-9 shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-sm shadow-sm transition-colors hover:border-[var(--theme-border-focus)] hover:bg-[var(--theme-bg-tertiary)] active:bg-[var(--theme-bg-tertiary)] ${suggestion.color}`}
+                  >
+                    <SuggestionIcon
+                      size={16}
+                      className="shrink-0 text-[var(--theme-text-tertiary)]"
+                    />
+                    <span className="whitespace-nowrap font-medium text-[var(--theme-text-primary)]">
+                      {suggestion.text}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       ) : (
         <div className="pb-28">
           {/* History */}
-          {messages.map((msg, index) => (
+          {messages.map((message, index) => (
             <ChatMessageView
-              key={msg.id}
-              message={msg}
+              key={message.id}
+              message={message}
               prevMessage={messages[index - 1]}
               onEditMessage={onEditMessage}
               onDeleteMessage={onDeleteMessage}

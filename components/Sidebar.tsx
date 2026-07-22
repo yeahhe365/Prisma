@@ -15,7 +15,9 @@ import {
   SIDEBAR_ICON_BUTTON_CLASS,
   SIDEBAR_RAIL_WIDTH_CLASS,
 } from '@/components/sidebar/sidebarConstants';
+import type { ActiveSidebarMenu } from '@/components/sidebar/sidebarTypes';
 import { useRecentChatsPopover } from '@/components/sidebar/useRecentChatsPopover';
+import { isCompactViewport } from '@/utils/viewport';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -62,17 +64,15 @@ const Sidebar = ({
 }: SidebarProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [activeMenu, setActiveMenu] = useState<ActiveSidebarMenu>(null);
   const [editingGroup, setEditingGroup] = useState<{ id: string; title: string } | null>(null);
-  const [editingSession, setEditingSession] = useState<{ id: string; title: string } | null>(
-    null,
-  );
+  const [editingSession, setEditingSession] = useState<{ id: string; title: string } | null>(null);
   const [dragOverGroupId, setDragOverGroupId] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const groupEditInputRef = useRef<HTMLInputElement>(null);
   const sessionEditInputRef = useRef<HTMLInputElement>(null);
   const expandedPaneRef = useRef<HTMLDivElement>(null);
-  const sessionMenuRef = useRef<HTMLDivElement>(null);
+  const activeMenuRef = useRef<HTMLDivElement>(null);
   const debouncedSearch = useDebounce(searchQuery, 250);
   const {
     clearRecentChatsCloseTimer,
@@ -89,11 +89,11 @@ const Sidebar = ({
 
   const filteredSessions = useMemo(() => {
     if (!debouncedSearch.trim()) return sessions;
-    const q = debouncedSearch.toLowerCase();
+    const normalizedQuery = debouncedSearch.toLowerCase();
     return sessions.filter(
       (session) =>
-        session.title.toLowerCase().includes(q) ||
-        session.messages.some((message) => message.content.toLowerCase().includes(q)),
+        session.title.toLowerCase().includes(normalizedQuery) ||
+        session.messages.some((message) => message.content.toLowerCase().includes(normalizedQuery)),
     );
   }, [sessions, debouncedSearch]);
 
@@ -133,8 +133,8 @@ const Sidebar = ({
     pane.setAttribute('inert', '');
   }, [isOpen]);
 
-  useDismissableLayer(sessionMenuRef, Boolean(activeMenuId), () => {
-    setActiveMenuId(null);
+  useDismissableLayer(activeMenuRef, Boolean(activeMenu), () => {
+    setActiveMenu(null);
   });
 
   const closeSearch = () => {
@@ -144,7 +144,7 @@ const Sidebar = ({
 
   const handleNewChat = () => {
     onNewChat();
-    if (window.innerWidth < 1024) onClose();
+    if (isCompactViewport()) onClose();
   };
 
   const handleAddNewGroup = () => {
@@ -153,12 +153,12 @@ const Sidebar = ({
 
   const handleRenameGroupStart = (group: ChatGroup) => {
     setEditingGroup({ id: group.id, title: group.title });
-    setActiveMenuId(null);
+    setActiveMenu(null);
   };
 
   const handleRenameSessionStart = (session: ChatSession) => {
     setEditingSession({ id: session.id, title: session.title });
-    setActiveMenuId(null);
+    setActiveMenu(null);
   };
 
   const handleGroupEditConfirm = () => {
@@ -206,7 +206,7 @@ const Sidebar = ({
     () =>
       [...sessions]
         .filter((session) => session.id !== currentSessionId)
-        .sort((a, b) => b.createdAt - a.createdAt)
+        .sort((firstSession, secondSession) => secondSession.createdAt - firstSession.createdAt)
         .slice(0, 8),
     [currentSessionId, sessions],
   );
@@ -348,7 +348,8 @@ const Sidebar = ({
           </div>
 
           <SessionList
-            activeMenuId={activeMenuId}
+            activeMenu={activeMenu}
+            activeMenuRef={activeMenuRef}
             currentSessionId={currentSessionId}
             dragOverGroupId={dragOverGroupId}
             editingGroup={editingGroup}
@@ -378,10 +379,9 @@ const Sidebar = ({
             onSessionEditKeyDown={handleSessionEditKeyDown}
             onTogglePinSession={onTogglePinSession}
             onToggleGroupExpansion={onToggleGroupExpansion}
-            sessionMenuRef={sessionMenuRef}
             sessionEditInputRef={sessionEditInputRef}
             sessions={sessions}
-            setActiveMenuId={setActiveMenuId}
+            setActiveMenu={setActiveMenu}
             setDragOverGroupId={setDragOverGroupId}
           />
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   User,
   ChevronDown,
@@ -20,6 +20,8 @@ import AttachmentRenderer from '@/components/AttachmentRenderer';
 import Logo from '@/components/Logo';
 import type { ChatMessage as ChatMessageType } from '@/types';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+import { useDismissableLayer } from '@/hooks/useDismissableLayer';
+import { formatChineseDuration } from '@/utils/duration';
 
 interface ChatMessageProps {
   message: ChatMessageType;
@@ -31,31 +33,16 @@ interface ChatMessageProps {
   onForkMessage?: (messageId: string) => void;
 }
 
-const actionButtonClasses =
+const ACTION_BUTTON_CLASS =
   'p-1.5 rounded-lg text-[var(--theme-text-tertiary)] hover:text-[var(--theme-text-primary)] hover:bg-[var(--theme-bg-tertiary)] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-border-focus)] opacity-80 hover:opacity-100';
-const menuItemClasses =
+const MENU_ITEM_CLASS =
   'flex w-full items-center gap-2 px-3 py-2 text-left text-xs whitespace-nowrap text-[var(--theme-text-secondary)] hover:bg-[var(--theme-bg-tertiary)] hover:text-[var(--theme-text-primary)] focus:outline-none focus-visible:bg-[var(--theme-bg-tertiary)] focus-visible:text-[var(--theme-text-primary)]';
-const actionIconSize = 16;
-
-const formatThinkingDuration = (durationMs: number) => {
-  const totalSeconds = Math.max(0, durationMs / 1000);
-
-  if (totalSeconds < 60) {
-    return `${totalSeconds.toFixed(1)} 秒`;
-  }
-
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = Math.floor(totalSeconds % 60)
-    .toString()
-    .padStart(2, '0');
-
-  return `${minutes}:${seconds}`;
-};
+const ACTION_ICON_SIZE = 16;
 
 const getThinkingSummary = (message: ChatMessageType) => {
   if (message.isThinking) return '推理过程';
   if (message.totalDuration !== undefined) {
-    return `已思考 ${formatThinkingDuration(message.totalDuration)}`;
+    return `已思考 ${formatChineseDuration(message.totalDuration)}`;
   }
 
   return '推理过程';
@@ -153,33 +140,12 @@ const MessageActions = ({
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
   const overflowRef = useRef<HTMLDivElement | null>(null);
   const showRetryButton = message.role === 'model' && !!onRetryMessage;
-  const showTextEditButton =
+  const showResendEditButton =
     message.role === 'user' && !!onEditMessage && Boolean(message.content.trim());
   const showOverflowActions =
     message.role === 'model' && (!!onContinueGeneration || !!onForkMessage) && !message.isThinking;
 
-  useEffect(() => {
-    if (!isOverflowOpen) return undefined;
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!overflowRef.current?.contains(event.target as Node)) {
-        setIsOverflowOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOverflowOpen(false);
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOverflowOpen]);
+  useDismissableLayer(overflowRef, isOverflowOpen, () => setIsOverflowOpen(false));
 
   return (
     <div
@@ -194,15 +160,15 @@ const MessageActions = ({
         data-testid="message-actions"
         className="message-actions mt-1 flex translate-y-1 flex-col items-center gap-1 opacity-0 transition-all duration-300 ease-in-out pointer-events-none group-hover:translate-y-0 group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto max-sm:translate-y-0 max-sm:opacity-100 max-sm:pointer-events-auto"
       >
-        {showTextEditButton && (
+        {showResendEditButton && (
           <button
             type="button"
             onClick={() => onEditMessage(message.id, 'resend')}
             title="编辑消息"
             aria-label="编辑消息"
-            className={actionButtonClasses}
+            className={ACTION_BUTTON_CLASS}
           >
-            <Edit3 size={actionIconSize} strokeWidth={2} />
+            <Edit3 size={ACTION_ICON_SIZE} strokeWidth={2} />
           </button>
         )}
 
@@ -212,9 +178,9 @@ const MessageActions = ({
             onClick={() => onRetryMessage?.(message.id)}
             title="重新生成"
             aria-label="重新生成"
-            className={actionButtonClasses}
+            className={ACTION_BUTTON_CLASS}
           >
-            <RotateCw size={actionIconSize} strokeWidth={2} />
+            <RotateCw size={ACTION_ICON_SIZE} strokeWidth={2} />
           </button>
         )}
 
@@ -227,9 +193,9 @@ const MessageActions = ({
               aria-label="更多操作"
               aria-haspopup="menu"
               aria-expanded={isOverflowOpen}
-              className={actionButtonClasses}
+              className={ACTION_BUTTON_CLASS}
             >
-              <MoreHorizontal size={actionIconSize} strokeWidth={2} />
+              <MoreHorizontal size={ACTION_ICON_SIZE} strokeWidth={2} />
             </button>
 
             {isOverflowOpen && (
@@ -247,7 +213,7 @@ const MessageActions = ({
                     }}
                     title="继续生成"
                     aria-label="继续生成"
-                    className={menuItemClasses}
+                    className={MENU_ITEM_CLASS}
                   >
                     <CirclePlay size={14} strokeWidth={2} />
                     <span>继续生成</span>
@@ -264,7 +230,7 @@ const MessageActions = ({
                     }}
                     title="从此分支"
                     aria-label="从此分支"
-                    className={menuItemClasses}
+                    className={MENU_ITEM_CLASS}
                   >
                     <GitBranch size={14} strokeWidth={2} />
                     <span>从此分支</span>
@@ -279,14 +245,14 @@ const MessageActions = ({
           <button
             type="button"
             onClick={onCopy}
-            className={`${actionButtonClasses} ${copied ? 'bg-[var(--theme-bg-success)] text-[var(--theme-text-success)] opacity-100' : ''}`}
+            className={`${ACTION_BUTTON_CLASS} ${copied ? 'bg-[var(--theme-bg-success)] text-[var(--theme-text-success)] opacity-100' : ''}`}
             title="复制消息"
             aria-label={copied ? '已复制' : '复制消息'}
           >
             {copied ? (
-              <Check size={actionIconSize} strokeWidth={2} />
+              <Check size={ACTION_ICON_SIZE} strokeWidth={2} />
             ) : (
-              <Copy size={actionIconSize} strokeWidth={2} />
+              <Copy size={ACTION_ICON_SIZE} strokeWidth={2} />
             )}
           </button>
         )}
@@ -297,9 +263,9 @@ const MessageActions = ({
             onClick={() => onDeleteMessage(message.id)}
             title="删除消息"
             aria-label="删除消息"
-            className={`${actionButtonClasses} hover:bg-[var(--theme-bg-danger)]/10 hover:text-[var(--theme-text-danger)]`}
+            className={`${ACTION_BUTTON_CLASS} hover:bg-[var(--theme-bg-danger)]/10 hover:text-[var(--theme-text-danger)]`}
           >
-            <Trash2 size={actionIconSize} strokeWidth={2} />
+            <Trash2 size={ACTION_ICON_SIZE} strokeWidth={2} />
           </button>
         )}
       </div>
@@ -320,8 +286,7 @@ const ChatMessage = ({
   const [showThinking, setShowThinking] = useState(false);
   const { copied, copy } = useCopyToClipboard();
 
-  // Check if there is any thinking data to show
-  const hasThinkingData = message.analysis || (message.experts && message.experts.length > 0);
+  const hasThinkingData = Boolean(message.analysis || message.experts?.length);
 
   const handleCopy = () => {
     if (!message.content) return;
@@ -442,7 +407,10 @@ const ChatMessage = ({
               {/* Text Content */}
               <div className="max-w-none">
                 {message.content ? (
-                  <LazyMarkdownRenderer content={message.content} isStreaming={message.isThinking} />
+                  <LazyMarkdownRenderer
+                    content={message.content}
+                    isStreaming={message.isThinking}
+                  />
                 ) : (
                   message.isThinking && (
                     <span className="inline-block h-4 w-2 animate-pulse bg-[var(--theme-border-focus)]" />

@@ -12,6 +12,7 @@ import {
   getValidThinkingLevels,
   normalizeConfig,
   setModelPreference,
+  supportsOpenAIReasoningEffort,
 } from '@/config';
 import { resolveApiKey } from '@/api';
 
@@ -182,6 +183,7 @@ describe('model preference helpers', () => {
   it('returns valid thinking levels based on the selected model family', () => {
     expect(getValidThinkingLevels('gemini-3.1-pro-preview')).toEqual(['low', 'medium', 'high']);
     expect(getValidThinkingLevels('o1-preview')).toEqual(['low', 'medium', 'high']);
+    expect(getValidThinkingLevels('gpt-5.1')).toEqual(['low', 'medium', 'high']);
     expect(getValidThinkingLevels('gemini-3.5-flash')).toEqual([
       'minimal',
       'low',
@@ -197,6 +199,13 @@ describe('model preference helpers', () => {
     expect(getReasoningEffort('minimal')).toBe('low');
     expect(getReasoningEffort('high')).toBe('high');
     expect(getReasoningEffort('unknown' as never)).toBeUndefined();
+  });
+
+  it('recognizes only OpenAI reasoning model IDs for reasoning effort', () => {
+    expect(supportsOpenAIReasoningEffort('o3-mini')).toBe(true);
+    expect(supportsOpenAIReasoningEffort('gpt-5.1-codex')).toBe(true);
+    expect(supportsOpenAIReasoningEffort('glm-5-turbo')).toBe(false);
+    expect(supportsOpenAIReasoningEffort('deepseek-r1')).toBe(false);
   });
 
   it('returns provider metadata and merges custom models into the selector list', () => {

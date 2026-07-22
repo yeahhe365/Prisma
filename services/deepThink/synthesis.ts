@@ -1,4 +1,3 @@
-import type OpenAI from 'openai';
 import type {
   AIClient,
   ModelOption,
@@ -9,6 +8,8 @@ import type {
 import { getSynthesisPrompt } from '@/services/deepThink/prompts';
 import { generateContentStream as generateOpenAIStream } from '@/services/deepThink/openaiClient';
 import { buildGoogleContents, buildOpenAIContent } from '@/services/deepThink/contentBuilder';
+import { buildGoogleThinkingConfig } from '@/services/deepThink/googleThinkingConfig';
+import { collectGoogleStreamParts } from '@/services/deepThink/streamParts';
 
 import { isGoogleProvider } from '@/api';
 
@@ -31,13 +32,10 @@ export const streamSynthesisResponse = async (
     const contents = buildGoogleContents(prompt, attachments);
 
     const synthesisStream = await ai.models.generateContentStream({
-      model: model,
-      contents: contents,
+      model,
+      contents,
       config: {
-        thinkingConfig: {
-          thinkingBudget: budget,
-          includeThoughts: true,
-        },
+        thinkingConfig: buildGoogleThinkingConfig(model, budget, thinkingLevel),
       },
     });
 
@@ -45,18 +43,9 @@ export const streamSynthesisResponse = async (
       for await (const chunk of synthesisStream) {
         if (signal.aborted) break;
 
-        let chunkText = '';
-        let chunkThought = '';
-
-        if (chunk.candidates?.[0]?.content?.parts) {
-          for (const part of chunk.candidates[0].content.parts) {
-            if (part.thought) {
-              chunkThought += part.text || '';
-            } else if (part.text) {
-              chunkText += part.text;
-            }
-          }
-          onChunk(chunkText, chunkThought);
+        const { text, thought } = collectGoogleStreamParts(chunk);
+        if (text || thought) {
+          onChunk(text, thought);
         }
       }
     } catch (streamError) {
@@ -65,12 +54,11 @@ export const streamSynthesisResponse = async (
     }
   } else {
     const { content } = buildOpenAIContent(prompt, attachments);
-    const contentPayload = content as string | OpenAI.Chat.ChatCompletionContentPart[];
 
     const stream = generateOpenAIStream(ai, {
       model,
       systemInstruction: undefined,
-      content: contentPayload,
+      content,
       temperature: 0.7,
       thinkingConfig: {
         thinkingBudget: budget,

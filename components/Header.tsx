@@ -1,4 +1,3 @@
-import React from 'react';
 import { Settings, Sun, Moon, SquarePen } from 'lucide-react';
 import { getAllModels } from '@/config';
 import type { ModelOption, AppConfig } from '@/types';

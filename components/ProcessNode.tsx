@@ -1,23 +1,23 @@
-import React from 'react';
+import type { ElementType, ReactNode } from 'react';
 import { CheckCircle2, ChevronDown, CircleDashed, Loader2 } from 'lucide-react';
 import type { ProcessNodeStatus } from '@/components/processFlowStatus';
 
 interface ProcessNodeProps {
-  icon: React.ElementType;
+  icon: ElementType;
   title: string;
   summary?: string;
   status: ProcessNodeStatus;
-  children?: React.ReactNode;
+  children?: ReactNode;
   isExpanded: boolean;
   onToggle: () => void;
-  meta?: React.ReactNode;
+  meta?: ReactNode;
 }
 
-const statusStyles: Record<
+const STATUS_STYLES: Record<
   ProcessNodeStatus,
   {
     label: string;
-    icon: React.ElementType;
+    icon: ElementType;
     marker: string;
     iconBox: string;
     badge: string;
@@ -59,7 +59,7 @@ const ProcessNode = ({
   onToggle,
   meta,
 }: ProcessNodeProps) => {
-  const statusStyle = statusStyles[status];
+  const statusStyle = STATUS_STYLES[status];
   const StatusIcon = statusStyle.icon;
   const hasChildren = !!children;
 

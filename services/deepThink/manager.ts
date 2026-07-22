@@ -1,5 +1,4 @@
 import { Type } from '@google/genai';
-import type OpenAI from 'openai';
 import type {
   AIClient,
   ModelOption,
@@ -9,11 +8,12 @@ import type {
   MessageAttachment,
   ThinkingLevel,
 } from '@/types';
-import { cleanJsonString } from '@/utils';
+import { cleanJsonString } from '@/utils/json';
 import { MANAGER_SYSTEM_PROMPT, MANAGER_REVIEW_SYSTEM_PROMPT } from '@/services/deepThink/prompts';
 import { withRetry } from '@/services/utils/retry';
 import { generateContent as generateOpenAIContent } from '@/services/deepThink/openaiClient';
 import { buildGoogleContents, buildOpenAIContent } from '@/services/deepThink/contentBuilder';
+import { buildGoogleThinkingConfig } from '@/services/deepThink/googleThinkingConfig';
 
 import { isGoogleProvider } from '@/api';
 
@@ -59,16 +59,13 @@ export const executeManagerAnalysis = async (
     try {
       const analysisResp = await withRetry(() =>
         ai.models.generateContent({
-          model: model,
-          contents: contents,
+          model,
+          contents,
           config: {
             systemInstruction: MANAGER_SYSTEM_PROMPT,
             responseMimeType: 'application/json',
             responseSchema: managerSchema,
-            thinkingConfig: {
-              includeThoughts: true,
-              thinkingBudget: budget,
-            },
+            thinkingConfig: buildGoogleThinkingConfig(model, budget, thinkingLevel),
           },
         }),
       );
@@ -81,8 +78,8 @@ export const executeManagerAnalysis = async (
         throw new Error('Invalid schema structure');
       }
       return analysisJson;
-    } catch (e) {
-      console.error('Manager Analysis Error:', e);
+    } catch (error) {
+      console.error('Manager Analysis Error:', error);
       return {
         thought_process: 'Direct processing fallback due to analysis error.',
         experts: [],
@@ -91,7 +88,7 @@ export const executeManagerAnalysis = async (
   } else {
     try {
       const { content } = buildOpenAIContent(textPrompt, attachments);
-      let contentPayload = content as string | OpenAI.Chat.ChatCompletionContentPart[];
+      let contentPayload = content;
 
       const jsonInstruction = `\n\nReturn a JSON response with this structure:\n{\n  "thought_process": "...",\n  "experts": [\n    { "role": "...", "description": "...", "temperature": number, "prompt": "..." }\n  ]\n}`;
 
@@ -122,8 +119,8 @@ export const executeManagerAnalysis = async (
         throw new Error('Invalid schema structure');
       }
       return analysisJson;
-    } catch (e) {
-      console.error('Manager Analysis Error:', e);
+    } catch (error) {
+      console.error('Manager Analysis Error:', error);
       return {
         thought_process: 'Direct processing fallback due to analysis error.',
         experts: [],
@@ -143,8 +140,8 @@ export const executeManagerReview = async (
   const isGoogle = isGoogleProvider(ai);
   const expertOutputs = currentExperts
     .map(
-      (e) =>
-        `--- [Round ${e.round}] Expert: ${e.role} ---\nOutput: ${e.content?.slice(0, 2000)}...`,
+      (expert) =>
+        `--- [Round ${expert.round}] Expert: ${expert.role} ---\nOutput: ${expert.content?.slice(0, 2000)}...`,
     )
     .join('\n\n');
 
@@ -185,16 +182,13 @@ export const executeManagerReview = async (
     try {
       const resp = await withRetry(() =>
         ai.models.generateContent({
-          model: model,
+          model,
           contents: content,
           config: {
             systemInstruction: MANAGER_REVIEW_SYSTEM_PROMPT,
             responseMimeType: 'application/json',
             responseSchema: reviewSchema,
-            thinkingConfig: {
-              includeThoughts: true,
-              thinkingBudget: budget,
-            },
+            thinkingConfig: buildGoogleThinkingConfig(model, budget, thinkingLevel),
           },
         }),
       );
@@ -202,8 +196,8 @@ export const executeManagerReview = async (
       const rawText = (resp as GenerateContentResponse).text || '{}';
       const cleanText = cleanJsonString(rawText);
       return JSON.parse(cleanText) as ReviewResult;
-    } catch (e) {
-      console.error('Review Error:', e);
+    } catch (error) {
+      console.error('Review Error:', error);
       return { satisfied: true, critique: 'Processing Error, proceeding to synthesis.' };
     }
   } else {
@@ -222,8 +216,8 @@ export const executeManagerReview = async (
       });
 
       return JSON.parse(cleanJsonString(response.text)) as ReviewResult;
-    } catch (e) {
-      console.error('Review Error:', e);
+    } catch (error) {
+      console.error('Review Error:', error);
       return { satisfied: true, critique: 'Processing Error, proceeding to synthesis.' };
     }
   }

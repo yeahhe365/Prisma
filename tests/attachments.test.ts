@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createAttachmentFromFile,
+  getAttachmentSource,
   getAttachmentType,
   revokeAttachmentUrls,
   toPersistentAttachments,
@@ -73,6 +74,29 @@ describe('attachment helpers', () => {
       name: 'notes.md',
       url: undefined,
     });
+  });
+
+  it('uses object urls for previews and falls back to base64 data urls', () => {
+    expect(
+      getAttachmentSource({
+        id: '1',
+        type: 'image',
+        name: 'diagram.png',
+        mimeType: 'image/png',
+        data: 'ZmFrZS1kYXRh',
+        url: 'blob:preview-url',
+      }),
+    ).toBe('blob:preview-url');
+
+    expect(
+      getAttachmentSource({
+        id: '2',
+        type: 'document',
+        name: 'notes.md',
+        mimeType: 'text/markdown',
+        data: 'IyBOb3Rlcw==',
+      }),
+    ).toBe('data:text/markdown;base64,IyBOb3Rlcw==');
   });
 
   it('releases only object urls that exist', () => {

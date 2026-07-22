@@ -206,14 +206,18 @@ Prisma/
 │   │   ├── orchestrator.ts # 核心：多智能体编排逻辑
 │   │   ├── contentBuilder.ts # 内容构建器
 │   │   ├── openaiClient.ts   # OpenAI 兼容客户端
+│   │   ├── streamParts.ts # 流式片段解析
 │   │   └── prompts.ts  # 提示词模板
+│   ├── attachments.ts   # 附件识别、转换与预览 URL
+│   ├── sessionExport.ts # 会话导出
+│   ├── sessionUtils.ts  # 会话命名与复制辅助
 │   ├── storage.ts       # 本地存储服务
 │   └── utils/
 │       └── retry.ts     # 重试与错误处理
 ├── api.ts               # SDK 初始化与拦截器
 ├── config.ts            # 模型参数与预算定义
-├── types.ts             # TypeScript 类型定义
-├── utils.ts             # 工具函数
+├── types/               # TypeScript 类型定义（api/chat/config）
+├── utils/               # 通用工具函数（download/duration/file/json/viewport）
 ├── App.tsx              # 应用主组件
 ├── index.tsx            # 应用入口
 ├── index.html           # HTML 模板

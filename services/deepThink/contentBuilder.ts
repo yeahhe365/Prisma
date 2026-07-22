@@ -1,3 +1,4 @@
+import type OpenAI from 'openai';
 import type { MessageAttachment } from '@/types';
 
 interface TextPart {
@@ -6,23 +7,13 @@ interface TextPart {
 interface InlineDataPart {
   inlineData: { mimeType: string; data: string };
 }
-export interface OpenAITextPart {
-  type: 'text';
-  text: string;
-}
-export interface OpenAIImageUrlPart {
-  type: 'image_url';
-  image_url: { url: string };
-}
 
-type OpenAIContentPart = OpenAITextPart | OpenAIImageUrlPart;
+type OpenAIContentPart = OpenAI.Chat.ChatCompletionContentPart;
 type OpenAIUnsupportedAttachment = Extract<MessageAttachment['type'], 'pdf' | 'video' | 'audio'>;
 
-const OPENAI_UNSUPPORTED_ATTACHMENT_TYPES = new Set<OpenAIUnsupportedAttachment>([
-  'pdf',
-  'video',
-  'audio',
-]);
+const isUnsupportedOpenAIAttachmentType = (
+  type: MessageAttachment['type'],
+): type is OpenAIUnsupportedAttachment => type === 'pdf' || type === 'video' || type === 'audio';
 
 const decodeBase64Text = (data: string): string => {
   try {
@@ -52,16 +43,14 @@ const buildAttachmentTextBlock = (attachment: MessageAttachment): string | null 
 export const buildGoogleContents = (text: string, attachments: MessageAttachment[]) => {
   const parts: Array<TextPart | InlineDataPart> = [{ text }];
 
-  if (attachments.length > 0) {
-    attachments.forEach((att) => {
-      parts.push({
-        inlineData: {
-          mimeType: att.mimeType,
-          data: att.data,
-        },
-      });
+  attachments.forEach((attachment) => {
+    parts.push({
+      inlineData: {
+        mimeType: attachment.mimeType,
+        data: attachment.data,
+      },
     });
-  }
+  });
 
   return { role: 'user' as const, parts };
 };
@@ -69,9 +58,7 @@ export const buildGoogleContents = (text: string, attachments: MessageAttachment
 export const getUnsupportedOpenAIAttachments = (
   attachments: MessageAttachment[],
 ): MessageAttachment[] => {
-  return attachments.filter((attachment): attachment is MessageAttachment =>
-    OPENAI_UNSUPPORTED_ATTACHMENT_TYPES.has(attachment.type as OpenAIUnsupportedAttachment),
-  );
+  return attachments.filter((attachment) => isUnsupportedOpenAIAttachmentType(attachment.type));
 };
 
 /**
@@ -86,7 +73,7 @@ export const buildOpenAIContent = (
   content: string | OpenAIContentPart[];
   unsupportedAttachments: MessageAttachment[];
 } => {
-  const imageAttachments = attachments.filter((a) => a.type === 'image');
+  const imageAttachments = attachments.filter((attachment) => attachment.type === 'image');
   const textAttachments = attachments
     .map(buildAttachmentTextBlock)
     .filter((value): value is string => Boolean(value));
@@ -105,11 +92,11 @@ export const buildOpenAIContent = (
     });
   });
 
-  imageAttachments.forEach((att) => {
+  imageAttachments.forEach((attachment) => {
     payload.push({
       type: 'image_url',
       image_url: {
-        url: `data:${att.mimeType};base64,${att.data}`,
+        url: `data:${attachment.mimeType};base64,${attachment.data}`,
       },
     });
   });

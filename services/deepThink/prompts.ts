@@ -54,7 +54,7 @@ ${recentHistory}
 Original User Query: "${query}"
 
 Here are the analyses from your expert panel (potentially across multiple rounds of refinement):
-${expertResults.map((e) => `--- [Round ${e.round || 1}] Expert: ${e.role} (Temp: ${e.temperature}) ---\n${e.content || '(No output)'}\n`).join('\n')}
+${expertResults.map((expert) => `--- [Round ${expert.round || 1}] Expert: ${expert.role} (Temp: ${expert.temperature}) ---\n${expert.content || '(No output)'}\n`).join('\n')}
 
 Your Task:
 1. Reflect on the experts' inputs. Identify conflicts, consensus, and evolution of thought across rounds.

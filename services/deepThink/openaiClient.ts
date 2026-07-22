@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import type { ModelOption, OpenAIClient, ThinkingLevel } from '@/types';
 import { withRetry } from '@/services/utils/retry';
-import { getReasoningEffort } from '@/config';
+import { getReasoningEffort, supportsOpenAIReasoningEffort } from '@/config';
 
 export interface OpenAIStreamChunk {
   text: string;
@@ -20,13 +20,6 @@ export interface OpenAIConfig {
     thinkingLevel?: ThinkingLevel;
   };
 }
-
-/** Models that support the reasoning_effort parameter */
-const REASONING_EFFORT_MODELS = /^(o[134]-)/;
-
-const supportsReasoningEffort = (model: string): boolean => {
-  return REASONING_EFFORT_MODELS.test(model);
-};
 
 const parseThinkingTokens = (text: string): { thought: string; text: string } => {
   const thinkPattern = /<thinking>([\s\S]*?)<\/thinking>/g;
@@ -109,15 +102,12 @@ const getOpenAIReasoningEffort = (
   model: ModelOption,
   thinkingLevel?: ThinkingLevel,
 ): OpenAI.Chat.ChatCompletionReasoningEffort | undefined => {
-  if (!thinkingLevel || !supportsReasoningEffort(model)) return undefined;
+  if (!thinkingLevel || !supportsOpenAIReasoningEffort(model)) return undefined;
   return getReasoningEffort(thinkingLevel) as OpenAI.Chat.ChatCompletionReasoningEffort | undefined;
 };
 
-export const generateContent = async (
-  ai: OpenAIClient,
-  config: OpenAIConfig,
-): Promise<{ text: string; thought?: string }> => {
-  const messages: Array<OpenAI.Chat.ChatCompletionMessageParam> = [];
+const buildMessages = (config: OpenAIConfig): OpenAI.Chat.ChatCompletionMessageParam[] => {
+  const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [];
 
   if (config.systemInstruction) {
     messages.push({
@@ -131,9 +121,16 @@ export const generateContent = async (
     content: config.content,
   });
 
+  return messages;
+};
+
+export const generateContent = async (
+  ai: OpenAIClient,
+  config: OpenAIConfig,
+): Promise<{ text: string; thought?: string }> => {
   const requestOptions: OpenAI.Chat.ChatCompletionCreateParamsNonStreaming = {
     model: config.model,
-    messages,
+    messages: buildMessages(config),
     temperature: config.temperature,
   };
 
@@ -145,7 +142,7 @@ export const generateContent = async (
     ).response_format = { type: 'json_object' };
   }
 
-  // Pass reasoning_effort for models that support it (o1/o3/o4 series)
+  // Pass reasoning_effort only for OpenAI model families that advertise it.
   const reasoningEffort = getOpenAIReasoningEffort(
     config.model,
     config.thinkingConfig?.thinkingLevel,
@@ -185,28 +182,14 @@ export async function* generateContentStream(
   ai: OpenAIClient,
   config: OpenAIConfig,
 ): AsyncGenerator<OpenAIStreamChunk, void, unknown> {
-  const messages: Array<OpenAI.Chat.ChatCompletionMessageParam> = [];
-
-  if (config.systemInstruction) {
-    messages.push({
-      role: 'system',
-      content: config.systemInstruction,
-    });
-  }
-
-  messages.push({
-    role: 'user',
-    content: config.content,
-  });
-
   const requestOptions: OpenAI.Chat.ChatCompletionCreateParamsStreaming = {
     model: config.model,
-    messages,
+    messages: buildMessages(config),
     temperature: config.temperature,
     stream: true,
   };
 
-  // Pass reasoning_effort for models that support it
+  // Pass reasoning_effort only for OpenAI model families that advertise it.
   const reasoningEffort = getOpenAIReasoningEffort(
     config.model,
     config.thinkingConfig?.thinkingLevel,

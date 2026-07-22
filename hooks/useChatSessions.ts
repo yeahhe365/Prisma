@@ -10,38 +10,37 @@ import {
   autoCleanup,
   migrateFromLocalStorage,
 } from '@/services/storage';
+import {
+  cloneMessagesWithFreshIds,
+  createDuplicateTitle,
+  createSessionTitle,
+} from '@/services/sessionUtils';
 
-const createSessionTitle = (initialMessages: ChatMessage[]): string => {
-  const firstMessage = initialMessages[0];
-  const contentTitle = firstMessage?.content.trim();
-  if (contentTitle) {
-    return contentTitle.slice(0, 40) + (contentTitle.length > 40 ? '...' : '');
-  }
-
-  const attachmentNames = firstMessage?.attachments
-    ?.map((attachment) => attachment.name?.trim())
-    .filter((name): name is string => Boolean(name));
-
-  if (attachmentNames?.length) {
-    const attachmentTitle = `附件：${attachmentNames.join('、')}`;
-    return attachmentTitle.slice(0, 40) + (attachmentTitle.length > 40 ? '...' : '');
-  }
-
-  return '新对话';
+const persistSession = (session: ChatSession, errorMessage: string) => {
+  putSession(session).catch((error) => console.error(errorMessage, error));
 };
 
-const createDuplicateTitle = (title: string) => `${title || '新对话'}（副本）`;
+const persistGroup = (group: ChatGroup, errorMessage: string) => {
+  putGroup(group).catch((error) => console.error(errorMessage, error));
+};
 
-const cloneMessagesWithFreshIds = (messages: ChatMessage[]): ChatMessage[] =>
-  messages.map((message) => ({
-    ...message,
-    id: crypto.randomUUID(),
-    attachments: message.attachments?.map((attachment) => ({
-      ...attachment,
-      id: crypto.randomUUID(),
-    })),
-    isThinking: message.isThinking ? false : message.isThinking,
-  }));
+const persistUpdatedSession = (
+  sessions: ChatSession[],
+  sessionId: string,
+  errorMessage: string,
+) => {
+  const session = sessions.find((item) => item.id === sessionId);
+  if (session) {
+    persistSession(session, errorMessage);
+  }
+};
+
+const persistUpdatedGroup = (groups: ChatGroup[], groupId: string, errorMessage: string) => {
+  const group = groups.find((item) => item.id === groupId);
+  if (group) {
+    persistGroup(group, errorMessage);
+  }
+};
 
 export const useChatSessions = () => {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -65,7 +64,7 @@ export const useChatSessions = () => {
 
   const getSession = useCallback(
     (id: string) => {
-      return sessions.find((s) => s.id === id);
+      return sessions.find((session) => session.id === id);
     },
     [sessions],
   );
@@ -83,19 +82,18 @@ export const useChatSessions = () => {
       groupId: null,
     };
 
-    setSessions((prev) => [newSession, ...prev]);
+    setSessions((previousSessions) => [newSession, ...previousSessions]);
     setCurrentSessionId(newId);
-    putSession(newSession).catch((e) => console.error('[Storage] Failed to save session:', e));
+    persistSession(newSession, '[Storage] Failed to save session:');
     return newId;
   }, []);
 
   const updateSessionMessages = useCallback((sessionId: string, messages: ChatMessage[]) => {
-    setSessions((prev) => {
-      const updated = prev.map((s) => (s.id === sessionId ? { ...s, messages } : s));
-      const session = updated.find((s) => s.id === sessionId);
-      if (session) {
-        putSession(session).catch((e) => console.error('[Storage] Failed to update session:', e));
-      }
+    setSessions((previousSessions) => {
+      const updated = previousSessions.map((session) =>
+        session.id === sessionId ? { ...session, messages } : session,
+      );
+      persistUpdatedSession(updated, sessionId, '[Storage] Failed to update session:');
       return updated;
     });
   }, []);
@@ -104,29 +102,21 @@ export const useChatSessions = () => {
     const nextTitle = title.trim();
     if (!nextTitle) return;
 
-    setSessions((prev) => {
-      const updated = prev.map((session) =>
+    setSessions((previousSessions) => {
+      const updated = previousSessions.map((session) =>
         session.id === sessionId ? { ...session, title: nextTitle } : session,
       );
-      const session = updated.find((item) => item.id === sessionId);
-      if (session) {
-        putSession(session).catch((e) => console.error('[Storage] Failed to rename session:', e));
-      }
+      persistUpdatedSession(updated, sessionId, '[Storage] Failed to rename session:');
       return updated;
     });
   }, []);
 
   const togglePinSession = useCallback((sessionId: string) => {
-    setSessions((prev) => {
-      const updated = prev.map((session) =>
+    setSessions((previousSessions) => {
+      const updated = previousSessions.map((session) =>
         session.id === sessionId ? { ...session, isPinned: !session.isPinned } : session,
       );
-      const session = updated.find((item) => item.id === sessionId);
-      if (session) {
-        putSession(session).catch((e) =>
-          console.error('[Storage] Failed to toggle session pin:', e),
-        );
-      }
+      persistUpdatedSession(updated, sessionId, '[Storage] Failed to toggle session pin:');
       return updated;
     });
   }, []);
@@ -134,9 +124,9 @@ export const useChatSessions = () => {
   const duplicateSession = useCallback((sessionId: string) => {
     let newSessionId: string | null = null;
 
-    setSessions((prev) => {
-      const session = prev.find((item) => item.id === sessionId);
-      if (!session) return prev;
+    setSessions((previousSessions) => {
+      const session = previousSessions.find((item) => item.id === sessionId);
+      if (!session) return previousSessions;
 
       const duplicate: ChatSession = {
         ...session,
@@ -149,10 +139,8 @@ export const useChatSessions = () => {
       };
 
       newSessionId = duplicate.id;
-      putSession(duplicate).catch((e) =>
-        console.error('[Storage] Failed to duplicate session:', e),
-      );
-      return [duplicate, ...prev];
+      persistSession(duplicate, '[Storage] Failed to duplicate session:');
+      return [duplicate, ...previousSessions];
     });
 
     return newSessionId;
@@ -160,8 +148,10 @@ export const useChatSessions = () => {
 
   const deleteSession = useCallback(
     (id: string) => {
-      setSessions((prev) => prev.filter((s) => s.id !== id));
-      deleteFromDB(id).catch((e) => console.error('[Storage] Failed to delete session:', e));
+      setSessions((previousSessions) => previousSessions.filter((session) => session.id !== id));
+      deleteFromDB(id).catch((error) =>
+        console.error('[Storage] Failed to delete session:', error),
+      );
       if (currentSessionId === id) {
         setCurrentSessionId(null);
       }
@@ -177,8 +167,8 @@ export const useChatSessions = () => {
       isExpanded: true,
     };
 
-    setGroups((prev) => [newGroup, ...prev]);
-    putGroup(newGroup).catch((e) => console.error('[Storage] Failed to save group:', e));
+    setGroups((previousGroups) => [newGroup, ...previousGroups]);
+    persistGroup(newGroup, '[Storage] Failed to save group:');
     return newGroup.id;
   }, []);
 
@@ -186,65 +176,56 @@ export const useChatSessions = () => {
     const nextTitle = title.trim();
     if (!nextTitle) return;
 
-    setGroups((prev) => {
-      const updated = prev.map((group) =>
+    setGroups((previousGroups) => {
+      const updated = previousGroups.map((group) =>
         group.id === groupId ? { ...group, title: nextTitle } : group,
       );
-      const group = updated.find((item) => item.id === groupId);
-      if (group) {
-        putGroup(group).catch((e) => console.error('[Storage] Failed to rename group:', e));
-      }
+      persistUpdatedGroup(updated, groupId, '[Storage] Failed to rename group:');
       return updated;
     });
   }, []);
 
   const toggleGroupExpansion = useCallback((groupId: string) => {
-    setGroups((prev) => {
-      const updated = prev.map((group) =>
+    setGroups((previousGroups) => {
+      const updated = previousGroups.map((group) =>
         group.id === groupId ? { ...group, isExpanded: !(group.isExpanded ?? true) } : group,
       );
-      const group = updated.find((item) => item.id === groupId);
-      if (group) {
-        putGroup(group).catch((e) =>
-          console.error('[Storage] Failed to update group expansion:', e),
-        );
-      }
+      persistUpdatedGroup(updated, groupId, '[Storage] Failed to update group expansion:');
       return updated;
     });
   }, []);
 
   const moveSessionToGroup = useCallback((sessionId: string, groupId: string | null) => {
-    setSessions((prev) => {
-      const updated = prev.map((session) =>
+    setSessions((previousSessions) => {
+      const updated = previousSessions.map((session) =>
         session.id === sessionId ? { ...session, groupId } : session,
       );
-      const session = updated.find((item) => item.id === sessionId);
-      if (session) {
-        putSession(session).catch((e) =>
-          console.error('[Storage] Failed to move session to group:', e),
-        );
-      }
+      persistUpdatedSession(updated, sessionId, '[Storage] Failed to move session to group:');
       return updated;
     });
   }, []);
 
   const deleteGroup = useCallback((groupId: string) => {
-    setGroups((prev) => prev.filter((group) => group.id !== groupId));
-    setSessions((prev) => {
-      const affectedSessions = prev
-        .filter((session) => session.groupId === groupId)
-        .map((session) => ({ ...session, groupId: null }));
-      const updated = prev.map((session) =>
-        session.groupId === groupId ? { ...session, groupId: null } : session,
-      );
+    setGroups((previousGroups) => previousGroups.filter((group) => group.id !== groupId));
+    setSessions((previousSessions) => {
+      const affectedSessions: ChatSession[] = [];
+      const updated = previousSessions.map((session) => {
+        if (session.groupId !== groupId) {
+          return session;
+        }
+
+        const ungroupedSession = { ...session, groupId: null };
+        affectedSessions.push(ungroupedSession);
+        return ungroupedSession;
+      });
       affectedSessions.forEach((session) => {
-        putSession(session).catch((e) =>
-          console.error('[Storage] Failed to ungroup session after group deletion:', e),
-        );
+        persistSession(session, '[Storage] Failed to ungroup session after group deletion:');
       });
       return updated;
     });
-    deleteGroupFromDB(groupId).catch((e) => console.error('[Storage] Failed to delete group:', e));
+    deleteGroupFromDB(groupId).catch((error) =>
+      console.error('[Storage] Failed to delete group:', error),
+    );
   }, []);
 
   return {

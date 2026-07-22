@@ -42,7 +42,7 @@ const sleep = (ms: number, signal?: AbortSignal): Promise<void> => {
 };
 
 export async function withRetry<T>(
-  fn: () => Promise<T>,
+  operation: () => Promise<T>,
   maxRetries: number = 5,
   initialDelay: number = 2000,
   signal?: AbortSignal,
@@ -51,15 +51,15 @@ export async function withRetry<T>(
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      return await fn();
+      return await operation();
     } catch (error: unknown) {
       lastError = error;
-      const err = error as ApiErrorLike;
+      const apiError = error as ApiErrorLike;
 
       // Don't retry on abort
-      if (signal?.aborted || err?.name === 'AbortError') throw error;
+      if (signal?.aborted || apiError?.name === 'AbortError') throw error;
 
-      const status = err?.status || err?.response?.status;
+      const status = apiError?.status || apiError?.response?.status;
 
       const isRateLimit = status === 429;
       const isServerError = status >= 500 && status < 600;
@@ -72,7 +72,7 @@ export async function withRetry<T>(
       }
 
       // Respect Retry-After header if present
-      const retryAfterMs = getRetryAfterMs(err);
+      const retryAfterMs = getRetryAfterMs(apiError);
 
       // Exponential backoff with jitter
       const jitter = Math.random() * 1000;
@@ -103,13 +103,13 @@ export class RequestQueue {
     this.concurrency = concurrency;
   }
 
-  async add<T>(fn: () => Promise<T>): Promise<T> {
+  async add<T>(operation: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       this.queue.push(async () => {
         try {
-          resolve(await fn());
-        } catch (e) {
-          reject(e);
+          resolve(await operation());
+        } catch (error) {
+          reject(error);
         }
       });
       this.process();

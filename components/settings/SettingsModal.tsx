@@ -9,7 +9,7 @@ interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   config: AppConfig;
-  setConfig: (c: AppConfig) => void;
+  setConfig: (config: AppConfig) => void;
   effectiveConfig: AppConfig;
   model: ModelOption | null;
   onSetThinkingLevel: (

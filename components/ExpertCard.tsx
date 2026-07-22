@@ -13,10 +13,11 @@ import {
 } from 'lucide-react';
 import LazyMarkdownRenderer from '@/components/LazyMarkdownRenderer';
 import type { ExpertResult } from '@/types';
+import { formatCompactDuration } from '@/utils/duration';
 
 type ExpertStatus = ExpertResult['status'];
 
-const statusMeta: Record<
+const EXPERT_STATUS_META: Record<
   ExpertStatus,
   {
     label: string;
@@ -60,21 +61,6 @@ const statusMeta: Record<
   },
 };
 
-const formatDuration = (elapsed: number) => {
-  const totalSeconds = Math.max(0, elapsed / 1000);
-
-  if (totalSeconds < 60) {
-    return `${totalSeconds.toFixed(1)}s`;
-  }
-
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = Math.floor(totalSeconds % 60)
-    .toString()
-    .padStart(2, '0');
-
-  return `${minutes}:${seconds}`;
-};
-
 const TimeDisplay = ({
   start,
   end,
@@ -108,7 +94,7 @@ const TimeDisplay = ({
   return (
     <span className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--theme-border-secondary)] bg-[var(--theme-bg-secondary)] px-1.5 font-mono text-[10px] font-medium text-[var(--theme-text-tertiary)]">
       <Timer size={10} aria-hidden="true" />
-      {formatDuration(elapsed)}
+      {formatCompactDuration(elapsed)}
     </span>
   );
 };
@@ -121,7 +107,7 @@ const ExpertCard = ({ expert }: { expert: ExpertResult }) => {
   const isPending = expert.status === 'pending';
   const isError = expert.status === 'error';
   const round = expert.round || 1;
-  const meta = statusMeta[expert.status];
+  const meta = EXPERT_STATUS_META[expert.status];
   const StatusIcon = meta.icon;
 
   useEffect(() => {

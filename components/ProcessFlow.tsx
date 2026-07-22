@@ -9,6 +9,7 @@ import {
   getSynthesisStatus,
   type ProcessNodeStatus,
 } from '@/components/processFlowStatus';
+import { formatCompactDuration } from '@/utils/duration';
 
 interface ProcessFlowProps {
   appState: AppState;
@@ -21,7 +22,7 @@ interface ProcessFlowProps {
 
 type ProcessSection = 'manager' | 'experts' | 'synthesis';
 
-const runStatus: Record<AppState, { label: string; tone: string }> = {
+const RUN_STATUS: Record<AppState, { label: string; tone: string }> = {
   idle: {
     label: '待开始',
     tone: 'border-[var(--theme-border-secondary)] bg-[var(--theme-bg-secondary)] text-[var(--theme-text-tertiary)]',
@@ -48,7 +49,7 @@ const runStatus: Record<AppState, { label: string; tone: string }> = {
   },
 };
 
-const stepTone: Record<ProcessNodeStatus, string> = {
+const STEP_TONE: Record<ProcessNodeStatus, string> = {
   idle: 'border-[var(--theme-border-secondary)] bg-[var(--theme-bg-secondary)] text-[var(--theme-text-tertiary)]',
   active:
     'border-[var(--theme-border-focus)] bg-[var(--theme-bg-info)] text-[var(--theme-text-info)]',
@@ -56,51 +57,36 @@ const stepTone: Record<ProcessNodeStatus, string> = {
     'border-[var(--theme-text-success)]/30 bg-[var(--theme-bg-success)] text-[var(--theme-text-success)]',
 };
 
-const formatDuration = (elapsed: number) => {
-  const totalSeconds = Math.max(0, elapsed / 1000);
-
-  if (totalSeconds < 60) {
-    return `${totalSeconds.toFixed(1)}s`;
-  }
-
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = Math.floor(totalSeconds % 60)
-    .toString()
-    .padStart(2, '0');
-
-  return `${minutes}:${seconds}`;
-};
-
 const ProcessTimer = ({
-  start,
-  end,
+  startTime,
+  endTime,
   appState,
 }: {
-  start: number | null | undefined;
-  end: number | null | undefined;
+  startTime: number | null | undefined;
+  endTime: number | null | undefined;
   appState: AppState;
 }) => {
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined;
-    const isRunning = appState !== 'idle' && appState !== 'completed' && !!start;
+    const isRunning = appState !== 'idle' && appState !== 'completed' && !!startTime;
 
-    if (isRunning && start) {
-      setElapsed(Date.now() - start);
+    if (isRunning && startTime) {
+      setElapsed(Date.now() - startTime);
       interval = setInterval(() => {
-        setElapsed(Date.now() - start);
+        setElapsed(Date.now() - startTime);
       }, 100);
-    } else if (appState === 'completed' && start && end) {
-      setElapsed(end - start);
+    } else if (appState === 'completed' && startTime && endTime) {
+      setElapsed(endTime - startTime);
     } else if (appState === 'idle') {
       setElapsed(0);
     }
 
     return () => clearInterval(interval);
-  }, [appState, start, end]);
+  }, [appState, startTime, endTime]);
 
-  if (!start) return null;
+  if (!startTime) return null;
 
   return (
     <div
@@ -108,7 +94,7 @@ const ProcessTimer = ({
       aria-label="过程用时"
     >
       <Clock3 size={13} className="text-[var(--theme-text-tertiary)]" aria-hidden="true" />
-      {formatDuration(elapsed)}
+      {formatCompactDuration(elapsed)}
     </div>
   );
 };
@@ -117,9 +103,9 @@ const buildExpertSummary = (experts: ExpertResult[]) => {
   if (experts.length === 0) return '等待专家列表';
 
   const counts = experts.reduce(
-    (acc, expert) => {
-      acc[expert.status] += 1;
-      return acc;
+    (statusCounts, expert) => {
+      statusCounts[expert.status] += 1;
+      return statusCounts;
     },
     {
       pending: 0,
@@ -187,9 +173,9 @@ const ProcessFlow = ({
   const expertStats = useMemo(
     () =>
       experts.reduce(
-        (acc, expert) => {
-          acc[expert.status] += 1;
-          return acc;
+        (statusCounts, expert) => {
+          statusCounts[expert.status] += 1;
+          return statusCounts;
         },
         {
           pending: 0,
@@ -203,6 +189,7 @@ const ProcessFlow = ({
 
   const activeExpert = experts.find((expert) => expert.status === 'thinking');
   const expertSummary = buildExpertSummary(experts);
+  const currentRunStatus = RUN_STATUS[appState];
   const synthesisSummary =
     synthesisStatus === 'completed'
       ? '最终答案已完成'
@@ -249,9 +236,9 @@ const ProcessFlow = ({
               </span>
               <h2 className="text-sm font-semibold text-[var(--theme-text-primary)]">推理过程</h2>
               <span
-                className={`inline-flex h-7 items-center rounded-md border px-2 text-xs font-medium ${runStatus[appState].tone}`}
+                className={`inline-flex h-7 items-center rounded-md border px-2 text-xs font-medium ${currentRunStatus.tone}`}
               >
-                {runStatus[appState].label}
+                {currentRunStatus.label}
               </span>
             </div>
 
@@ -270,7 +257,7 @@ const ProcessFlow = ({
             </div>
           </div>
 
-          <ProcessTimer start={processStartTime} end={processEndTime} appState={appState} />
+          <ProcessTimer startTime={processStartTime} endTime={processEndTime} appState={appState} />
         </div>
 
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--theme-bg-tertiary)]">
@@ -289,7 +276,7 @@ const ProcessFlow = ({
           return (
             <div
               key={step.label}
-              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium ${stepTone[step.status]}`}
+              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium ${STEP_TONE[step.status]}`}
             >
               <StepIcon size={13} className="shrink-0" aria-hidden="true" />
               <span className="truncate">{step.label}</span>

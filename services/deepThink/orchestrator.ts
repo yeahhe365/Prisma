@@ -31,7 +31,7 @@ export interface DeepThinkRuntimeBridge {
   appendExperts: (experts: ExpertResult[]) => void;
   updateExpertAt: (
     index: number,
-    update: Partial<ExpertResult> | ((prev: ExpertResult) => ExpertResult),
+    update: Partial<ExpertResult> | ((currentExpert: ExpertResult) => ExpertResult),
   ) => void;
   setFinalOutput: (output: string) => void;
   setSynthesisThoughts: (thoughts: string) => void;
@@ -193,7 +193,7 @@ export const runDynamicDeepThinkOrchestration = async (
       recentHistory,
       currentAttachments,
       planningBudget,
-      config.expertLevel,
+      config.planningLevel,
     ).catch((error) => {
       console.error('Manager Analysis failure:', error);
       return {
@@ -263,7 +263,7 @@ export const runDynamicDeepThinkOrchestration = async (
           query,
           bridge.expertsDataRef.current,
           planningBudget,
-          config.expertLevel,
+          config.planningLevel,
         );
 
         if (signal.aborted) return;

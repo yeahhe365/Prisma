@@ -11,8 +11,9 @@ import {
   RECENT_CHATS_PANEL_GAP,
   RECENT_CHATS_PANEL_MARGIN,
   RECENT_CHATS_PANEL_WIDTH,
-  type RecentChatsOpenMode,
 } from '@/components/sidebar/sidebarConstants';
+import type { RecentChatsOpenMode } from '@/components/sidebar/sidebarTypes';
+import { useDismissableLayer } from '@/hooks/useDismissableLayer';
 
 export const useRecentChatsPopover = () => {
   const [isRecentChatsOpen, setIsRecentChatsOpen] = useState(false);
@@ -131,36 +132,11 @@ export const useRecentChatsPopover = () => {
     };
   }, [computeRecentChatsPanelPosition, isRecentChatsOpen]);
 
-  useEffect(() => {
-    if (!isRecentChatsOpen) return;
-
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Node | null;
-      if (
-        (recentChatsButtonRef.current && target && recentChatsButtonRef.current.contains(target)) ||
-        (recentChatsPanelRef.current && target && recentChatsPanelRef.current.contains(target))
-      ) {
-        return;
-      }
-      closeRecentChats();
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeRecentChats();
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [closeRecentChats, isRecentChatsOpen]);
+  useDismissableLayer(
+    [recentChatsButtonRef, recentChatsPanelRef],
+    isRecentChatsOpen,
+    closeRecentChats,
+  );
 
   return {
     clearRecentChatsCloseTimer,

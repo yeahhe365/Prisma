@@ -1,4 +1,3 @@
-import React from 'react';
 import { Globe, Info, X } from 'lucide-react';
 import type { ApiProvider } from '@/types';
 

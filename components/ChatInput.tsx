@@ -10,7 +10,7 @@ import {
 
 interface ChatInputProps {
   query: string;
-  setQuery: (q: string) => void;
+  setQuery: (query: string) => void;
   onRun: (attachments: MessageAttachment[]) => boolean;
   onStop: () => void;
   appState: AppState;
@@ -75,20 +75,20 @@ const ChatInput = ({
     try {
       const newAttachment = await createAttachmentFromFile(file);
       if (newAttachment) {
-        setAttachments((prev) => [...prev, newAttachment]);
+        setAttachments((currentAttachments) => [...currentAttachments, newAttachment]);
       }
-    } catch (e) {
-      console.error('Failed to process file', e);
+    } catch (error) {
+      console.error('Failed to process file', error);
     }
   };
 
-  const handlePaste = (e: React.ClipboardEvent) => {
-    const items = e.clipboardData.items;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf('image') !== -1) {
-        const file = items[i].getAsFile();
+  const handlePaste = (event: React.ClipboardEvent) => {
+    const items = event.clipboardData.items;
+    for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
+      if (items[itemIndex].type.indexOf('image') !== -1) {
+        const file = items[itemIndex].getAsFile();
         if (file) {
-          e.preventDefault();
+          event.preventDefault();
           onClearInputError?.();
           processFile(file);
         }
@@ -96,29 +96,30 @@ const ChatInput = ({
     }
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files) {
       onClearInputError?.();
-      Array.from(e.target.files).forEach(processFile);
+      Array.from(event.target.files).forEach(processFile);
     }
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const removeAttachment = (id: string) => {
     onClearInputError?.();
-    setAttachments((prev) => {
-      const removed = prev.filter((a) => a.id === id);
-      revokeAttachmentUrls(removed);
-      return prev.filter((a) => a.id !== id);
+    setAttachments((currentAttachments) => {
+      const nextAttachments = currentAttachments.filter((attachment) => attachment.id !== id);
+      const removedAttachments = currentAttachments.filter((attachment) => attachment.id === id);
+      revokeAttachmentUrls(removedAttachments);
+      return nextAttachments;
     });
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      if (isComposing || e.nativeEvent.isComposing) {
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      if (isComposing || event.nativeEvent.isComposing) {
         return;
       }
-      e.preventDefault();
+      event.preventDefault();
       if ((query.trim() || attachments.length > 0) && appState === 'idle') {
         handleSubmit();
       }
@@ -177,8 +178,12 @@ const ChatInput = ({
       >
         {attachments.length > 0 && (
           <div className="custom-scrollbar flex gap-3 overflow-x-auto px-1 py-1">
-            {attachments.map((att) => (
-              <AttachmentPreview key={att.id} attachment={att} onRemove={removeAttachment} />
+            {attachments.map((attachment) => (
+              <AttachmentPreview
+                key={attachment.id}
+                attachment={attachment}
+                onRemove={removeAttachment}
+              />
             ))}
           </div>
         )}
@@ -187,9 +192,9 @@ const ChatInput = ({
           <textarea
             ref={textareaRef}
             value={query}
-            onChange={(e) => {
+            onChange={(event) => {
               onClearInputError?.();
-              setQuery(e.target.value);
+              setQuery(event.target.value);
             }}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}

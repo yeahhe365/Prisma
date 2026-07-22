@@ -6,7 +6,7 @@ import ApiConfigFields from '@/components/settings/ApiConfigFields';
 
 interface ModelSectionProps {
   config: AppConfig;
-  setConfig: (c: AppConfig) => void;
+  setConfig: (config: AppConfig) => void;
 }
 
 type ModelEditorItem = {

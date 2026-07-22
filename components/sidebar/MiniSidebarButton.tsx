@@ -1,4 +1,4 @@
-import React from 'react';
+import type { ElementType } from 'react';
 import { SIDEBAR_ICON_BUTTON_CLASS } from '@/components/sidebar/sidebarConstants';
 
 const MiniSidebarButton = ({
@@ -9,7 +9,7 @@ const MiniSidebarButton = ({
   className = '',
 }: {
   onClick: () => void;
-  icon: React.ElementType;
+  icon: ElementType;
   title: string;
   testId?: string;
   className?: string;

@@ -55,7 +55,7 @@ export const useChatMessageActions = ({
       resetDeepThink();
       setInputError(null);
       setQuery(message.content);
-      setFocusTrigger((prev) => prev + 1);
+      setFocusTrigger((currentTrigger) => currentTrigger + 1);
 
       if (mode === 'resend') {
         syncMessagesToActiveSession(currentMessages.slice(0, messageIndex));
@@ -171,7 +171,7 @@ export const useChatMessageActions = ({
       resetDeepThink();
       setInputError(null);
       syncMessagesToActiveSession(currentMessages.slice(0, messageIndex + 1));
-      setFocusTrigger((prev) => prev + 1);
+      setFocusTrigger((currentTrigger) => currentTrigger + 1);
     },
     [
       messagesRef,

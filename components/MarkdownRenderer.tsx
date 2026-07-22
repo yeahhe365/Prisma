@@ -18,6 +18,7 @@ import xml from 'react-syntax-highlighter/dist/esm/languages/hljs/xml';
 import yaml from 'react-syntax-highlighter/dist/esm/languages/hljs/yaml';
 import { Copy, Check, Terminal, ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+import { downloadTextFile } from '@/utils/download';
 
 type CodeBlockProps = React.ComponentPropsWithoutRef<'code'> & {
   node?: unknown;
@@ -66,7 +67,7 @@ const DOWNLOAD_EXTENSION_BY_LANGUAGE = LANGUAGE_DEFINITIONS.reduce<Record<string
 DOWNLOAD_EXTENSION_BY_LANGUAGE.html = 'html';
 DOWNLOAD_EXTENSION_BY_LANGUAGE.jsx = 'jsx';
 
-const codeHeaderButtonClasses =
+const CODE_HEADER_BUTTON_CLASS =
   'inline-flex min-h-10 min-w-10 items-center justify-center rounded-md p-0 text-[var(--theme-text-tertiary)] opacity-90 transition-all duration-200 hover:bg-[var(--theme-bg-tertiary)]/40 hover:text-[var(--theme-text-primary)] hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-border-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-bg-code-block-header)] disabled:cursor-not-allowed disabled:opacity-50';
 
 const extractTextFromNode = (node: React.ReactNode): string => {
@@ -87,7 +88,7 @@ const extractTextFromNode = (node: React.ReactNode): string => {
 
 const getLanguageFromClassName = (className?: string) => {
   const match = /language-(\S+)/.exec(className || '');
-  return match ? match[1] : '';
+  return match?.[1] ?? '';
 };
 
 const getDownloadExtension = (language: string) => {
@@ -138,16 +139,6 @@ const preprocessMarkdown = (text: string) => {
   );
 };
 
-const triggerDownload = (content: string, filename: string, type: string) => {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-};
-
 const CodeBlock = ({ node: _node, className, children, ...props }: CodeBlockProps) => {
   return (
     <code className={className} {...props}>
@@ -157,7 +148,7 @@ const CodeBlock = ({ node: _node, className, children, ...props }: CodeBlockProp
 };
 
 const PreBlock = ({ children, node: _node, ...props }: PreBlockProps) => {
-  const [expanded, setExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const { copied, copy } = useCopyToClipboard();
   const codeElement = React.Children.toArray(children).find(
     (child): child is React.ReactElement<CodeElementProps> => {
@@ -181,7 +172,7 @@ const PreBlock = ({ children, node: _node, ...props }: PreBlockProps) => {
 
   const handleDownload = () => {
     const extension = getDownloadExtension(language);
-    triggerDownload(codeString, `code.${extension}`, 'text/plain;charset=utf-8');
+    downloadTextFile(codeString, `code.${extension}`, 'text/plain;charset=utf-8');
   };
 
   return (
@@ -199,7 +190,7 @@ const PreBlock = ({ children, node: _node, ...props }: PreBlockProps) => {
           <button
             type="button"
             onClick={handleDownload}
-            className={codeHeaderButtonClasses}
+            className={CODE_HEADER_BUTTON_CLASS}
             title={`下载 ${language || 'text'} 代码`}
             aria-label={`下载 ${language || 'text'} 代码`}
           >
@@ -208,7 +199,7 @@ const PreBlock = ({ children, node: _node, ...props }: PreBlockProps) => {
           <button
             type="button"
             onClick={handleCopy}
-            className={codeHeaderButtonClasses}
+            className={CODE_HEADER_BUTTON_CLASS}
             title={copied ? '已复制' : '复制代码'}
             aria-label={copied ? '已复制' : '复制代码'}
           >
@@ -221,13 +212,13 @@ const PreBlock = ({ children, node: _node, ...props }: PreBlockProps) => {
           {isLong && (
             <button
               type="button"
-              onClick={() => setExpanded(!expanded)}
-              className={codeHeaderButtonClasses}
-              aria-expanded={expanded}
-              title={expanded ? '收起' : '展开'}
-              aria-label={expanded ? '收起代码块' : '展开代码块'}
+              onClick={() => setIsExpanded(!isExpanded)}
+              className={CODE_HEADER_BUTTON_CLASS}
+              aria-expanded={isExpanded}
+              title={isExpanded ? '收起' : '展开'}
+              aria-label={isExpanded ? '收起代码块' : '展开代码块'}
             >
-              {expanded ? (
+              {isExpanded ? (
                 <ChevronUp size={16} strokeWidth={2} />
               ) : (
                 <ChevronDown size={16} strokeWidth={2} />
@@ -241,8 +232,8 @@ const PreBlock = ({ children, node: _node, ...props }: PreBlockProps) => {
         <pre
           className="group !m-0 !rounded-none !border-none !bg-transparent !p-0 custom-scrollbar !overflow-x-auto"
           style={{
-            overflowY: expanded || !isLong ? 'visible' : 'hidden',
-            maxHeight: expanded || !isLong ? 'none' : `${MAX_COLLAPSED_CODE_BLOCK_HEIGHT}px`,
+            overflowY: isExpanded || !isLong ? 'visible' : 'hidden',
+            maxHeight: isExpanded || !isLong ? 'none' : `${MAX_COLLAPSED_CODE_BLOCK_HEIGHT}px`,
           }}
           {...props}
         >
@@ -268,10 +259,10 @@ const PreBlock = ({ children, node: _node, ...props }: PreBlockProps) => {
           </SyntaxHighlighter>
         </pre>
 
-        {isLong && !expanded && (
+        {isLong && !isExpanded && (
           <div
             className="code-block-expand-overlay absolute bottom-0 left-0 right-0 flex h-20 cursor-pointer select-none items-end justify-center bg-gradient-to-t from-[var(--theme-bg-code-block)] to-transparent pb-2"
-            onClick={() => setExpanded(true)}
+            onClick={() => setIsExpanded(true)}
           >
             <span className="flex items-center gap-1 rounded-full border border-[var(--theme-border-secondary)] bg-[var(--theme-bg-primary)] px-3 py-1 text-xs font-medium text-[var(--theme-text-tertiary)] shadow-sm transition-colors hover:text-[var(--theme-text-primary)]">
               <ChevronDown size={12} strokeWidth={2} />
@@ -280,11 +271,11 @@ const PreBlock = ({ children, node: _node, ...props }: PreBlockProps) => {
           </div>
         )}
 
-        {isLong && expanded && (
+        {isLong && isExpanded && (
           <div className="code-block-expand-overlay pointer-events-none absolute bottom-4 left-0 right-0 z-10 flex select-none justify-center">
             <button
               type="button"
-              onClick={() => setExpanded(false)}
+              onClick={() => setIsExpanded(false)}
               className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-[var(--theme-border-secondary)] bg-[var(--theme-bg-primary)] px-3 py-1.5 text-xs font-medium text-[var(--theme-text-tertiary)] shadow-sm transition-colors hover:bg-[var(--theme-bg-tertiary)] hover:text-[var(--theme-text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-border-focus)]"
               title="收起"
             >
@@ -339,7 +330,7 @@ const TableBlock = ({ children, className, node: _node, ...props }: TableBlockPr
 
   const handleDownloadCsv = () => {
     if (!tableRef.current) return;
-    triggerDownload(
+    downloadTextFile(
       serializeTableAsCsv(tableRef.current),
       `table-export-${Date.now()}.csv`,
       'text/csv;charset=utf-8',

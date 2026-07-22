@@ -1,4 +1,3 @@
-import React from 'react';
 import type { ApiProvider } from '@/types';
 import ApiBaseUrlInput from '@/components/settings/ApiBaseUrlInput';
 import ApiKeyInput from '@/components/settings/ApiKeyInput';

@@ -84,21 +84,21 @@ describe('docker runtime server', () => {
   });
 
   it('forwards custom API requests from the local Docker server', async () => {
-    const upstream = createServer((req, res) => {
+    const upstream = createServer((request, response) => {
       const chunks: Buffer[] = [];
 
-      req.on('data', (chunk) => {
+      request.on('data', (chunk) => {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       });
-      req.on('end', () => {
-        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(
+      request.on('end', () => {
+        response.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+        response.end(
           JSON.stringify({
             body: Buffer.concat(chunks).toString('utf8'),
-            host: req.headers.host,
-            method: req.method,
-            targetUrl: req.headers['x-target-url'] ?? null,
-            url: req.url,
+            host: request.headers.host,
+            method: request.method,
+            targetUrl: request.headers['x-target-url'] ?? null,
+            url: request.url,
           }),
         );
       });
